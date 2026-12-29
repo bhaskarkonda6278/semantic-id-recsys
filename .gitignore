@@ -9,3 +9,5 @@ data/
 *.log
 *.fls
 *.fdb_latexmk
+*.out
+!logs/*.out
