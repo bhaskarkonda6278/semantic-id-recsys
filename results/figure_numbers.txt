@@ -1,0 +1,59 @@
+Beauty [1.0, 1.004, 0.893, 0.658]
+Sports [1.0, 1.039, 0.948, 0.39]
+Toys [1.0, 1.007, 0.86, 0.335]
+Video Games [1.0, 0.978, 0.92, 0.578]
+beauty kmeans mask011 0.00073 6.6e-05 0.001399 [7.00e-05 1.66e-03 4.60e-04]
+sports kmeans mask011 0.00031 4.3e-05 0.000579 [ 0.00076 -0.00026  0.00043]
+toys kmeans mask001 0.00098 0.000149 0.001795 [0.00057 0.00079 0.00157]
+beauty balanced mask011 0.00147 0.000847 0.002102 [0.00178 0.00197 0.00067]
+sports balanced mask011 0.00049 0.000244 0.000739 [0.00077 0.00052 0.00019]
+toys balanced mask001 0.00278 0.001888 0.003696 [0.00162 0.00382 0.00291]
+beauty kmeans popular [0.671 0.355 0.302 0.28 ]
+beauty kmeans rare [0.602 0.163 0.083 0.057]
+beauty kmeans-shuffled popular [0.459 0.201 0.185 0.182]
+beauty kmeans-shuffled rare [0.339 0.028 0.01  0.006]
+sports kmeans popular [0.738 0.313 0.236 0.208]
+sports kmeans rare [0.673 0.135 0.047 0.02 ]
+sports kmeans-shuffled popular [0.378 0.097 0.078 0.074]
+sports kmeans-shuffled rare [0.318 0.023 0.003 0.   ]
+toys kmeans popular [0.62  0.269 0.219 0.204]
+toys kmeans rare [0.574 0.182 0.107 0.082]
+toys kmeans-shuffled popular [0.368 0.092 0.075 0.073]
+toys kmeans-shuffled rare [0.327 0.027 0.008 0.004]
+videogames kmeans popular [0.752 0.416 0.352 0.336]
+videogames kmeans rare [0.668 0.18  0.08  0.05 ]
+videogames kmeans-shuffled popular [0.472 0.226 0.212 0.209]
+videogames kmeans-shuffled rare [0.341 0.025 0.005 0.001]
+TAB decoder beauty kmeans 0.0515 0.0270 0.0670 0.0065
+TAB decoder beauty balanced 0.0514 0.0267 0.0676 0.0058
+TAB decoder beauty kmeans-shuffled 0.0310 0.0178 0.0508 0.0009
+TAB decoder beauty balanced-shuffled 0.0315 0.0177 0.0502 0.0010
+TAB decoder sports kmeans 0.0323 0.0168 0.0441 0.0015
+TAB decoder sports balanced 0.0319 0.0169 0.0447 0.0013
+TAB decoder sports kmeans-shuffled 0.0116 0.0065 0.0182 0.0000
+TAB decoder sports balanced-shuffled 0.0122 0.0066 0.0183 0.0000
+TAB decoder toys kmeans 0.0482 0.0247 0.0487 0.0121
+TAB decoder toys balanced 0.0449 0.0227 0.0464 0.0103
+TAB decoder toys kmeans-shuffled 0.0135 0.0083 0.0226 0.0008
+TAB decoder toys balanced-shuffled 0.0123 0.0072 0.0203 0.0003
+TAB decoder videogames kmeans 0.0723 0.0381 0.0798 0.0057
+TAB decoder videogames balanced 0.0702 0.0370 0.0780 0.0051
+TAB decoder videogames kmeans-shuffled 0.0409 0.0220 0.0504 0.0000
+TAB decoder videogames balanced-shuffled 0.0408 0.0216 0.0493 0.0000
+TAB encdec beauty kmeans 0.0609 0.0317 0.0752 0.0094
+TAB encdec beauty balanced 0.0598 0.0315 0.0765 0.0085
+TAB encdec beauty kmeans-shuffled 0.0345 0.0190 0.0510 0.0026
+TAB encdec beauty balanced-shuffled 0.0362 0.0200 0.0535 0.0028
+TAB encdec sports kmeans 0.0353 0.0179 0.0457 0.0024
+TAB encdec sports balanced 0.0343 0.0176 0.0446 0.0025
+TAB encdec sports kmeans-shuffled 0.0115 0.0060 0.0166 0.0000
+TAB encdec sports balanced-shuffled 0.0119 0.0063 0.0174 0.0001
+TAB encdec toys kmeans 0.0549 0.0277 0.0494 0.0163
+TAB encdec toys balanced 0.0497 0.0256 0.0452 0.0154
+TAB encdec toys kmeans-shuffled 0.0159 0.0086 0.0216 0.0018
+TAB encdec toys balanced-shuffled 0.0161 0.0087 0.0223 0.0016
+BASE beauty {'popularity': {'all': 0.0053, 'popular': 0.0158, 'rare': 0.0}, 'last-item co-occurrence': {'all': 0.0413, 'popular': 0.0752, 'rare': 0.024}} 0.06237982381612485
+BASE sports {'popularity': {'all': 0.0051, 'popular': 0.0142, 'rare': 0.0}, 'last-item co-occurrence': {'all': 0.0221, 'popular': 0.0379, 'rare': 0.0132}} 0.033878307770099446
+BASE toys {'popularity': {'all': 0.0049, 'popular': 0.0142, 'rare': 0.0}, 'last-item co-occurrence': {'all': 0.0465, 'popular': 0.0584, 'rare': 0.0402}} 0.06789614671337317
+BASE videogames {'popularity': {'all': 0.0123, 'popular': 0.0282, 'rare': 0.0}, 'last-item co-occurrence': {'all': 0.0375, 'popular': 0.067, 'rare': 0.0145}} 0.06154365674004348
+capped {'decoder': 72, 'encdec': 0}

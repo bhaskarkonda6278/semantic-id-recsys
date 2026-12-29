@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+.venv/
+data/
+*.ckpt
+*.pt
+*.npy
+*.aux
+*.log
+*.fls
+*.fdb_latexmk

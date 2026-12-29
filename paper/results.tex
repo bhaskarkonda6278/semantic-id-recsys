@@ -1,0 +1,21 @@
+\begin{tabular}{l*{8}{r}}
+\toprule
+ & \multicolumn{2}{c}{Beauty} & \multicolumn{2}{c}{Sports} & \multicolumn{2}{c}{Toys} & \multicolumn{2}{c}{Video Games}\\
+Codes & all & rare & all & rare & all & rare & all & rare\\
+\midrule
+\multicolumn{9}{l}{\emph{Decoder-only}}\\
+residual k-means & .0270 & .0065 & .0168 & .0015 & .0247 & .0121 & .0381 & .0057\\
+balanced k-means & .0267 & .0058 & .0169 & .0013 & .0227 & .0103 & .0370 & .0051\\
+RQ-VAE & .0256 & .0045 & .0160 & .0011 & .0236 & .0104 & .0368 & .0050\\
+k-means, shuffled & .0178 & .0009 & .0065 & .0000 & .0083 & .0008 & .0220 & .0000\\
+balanced, shuffled & .0177 & .0010 & .0066 & .0000 & .0072 & .0003 & .0216 & .0000\\
+\multicolumn{9}{l}{\emph{Encoder-decoder}}\\
+residual k-means & .0317 & .0094 & .0179 & .0024 & .0277 & .0163 & -- & --\\
+balanced k-means & .0315 & .0085 & .0176 & .0025 & .0256 & .0154 & -- & --\\
+k-means, shuffled & .0190 & .0026 & .0060 & .0000 & .0086 & .0018 & -- & --\\
+balanced, shuffled & .0200 & .0028 & .0063 & .0001 & .0087 & .0016 & -- & --\\
+\multicolumn{9}{l}{\emph{Baselines without a model}}\\
+popularity & .0053 & .0000 & .0051 & .0000 & .0049 & .0000 & .0123 & .0000\\
+last-item co-occurrence & .0413 & .0240 & .0221 & .0132 & .0465 & .0402 & .0375 & .0145\\
+\bottomrule
+\end{tabular}

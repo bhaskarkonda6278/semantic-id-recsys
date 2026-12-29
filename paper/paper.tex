@@ -1,0 +1,157 @@
+\documentclass[10pt]{article}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,caption,url,microtype}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf}
+\newcommand{\abs}[1]{\href{https://doi.org/10.48550/arXiv.#1}{arXiv:#1}}
+\title{\bfseries What Matters in a Semantic ID?\\ Similarity, Balance and Collisions in Generative Recommendation}
+\author{Konda Sri Bala Bhaskar\\ \small MSc Artificial Intelligence, University of Edinburgh}
+\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+\noindent Generative recommenders name each item with a short sequence of discrete codes, a \emph{semantic ID}, and predict the next item one code at a time. We ask which properties of these codes matter. On four Amazon datasets and 252 training runs we separate two properties that are usually changed together: whether similar items share codes, and whether codes are used evenly. Permuting whole IDs between items keeps the code tree and its usage statistics but removes similarity; NDCG@10 then falls sharply on every dataset and in both model architectures. Enforcing balance on every level never helps overall NDCG@10 for similar codes and hurts it on two datasets. Most of the value of similarity sits in the first code level, and rare items are mostly lost from beam search in the first two steps. Balancing only selected levels gives a small gain for rare items on three of four datasets. Two collision-handling and search changes have no consistent effect. A simple co-occurrence baseline remains competitive with our small models, which limits how far these conclusions should be carried.
+\end{abstract}
+
+\section{Introduction}
+TIGER \cite{tiger} showed that a sequence-to-sequence model can recommend by generating the semantic ID of the next item. Items with similar content share leading codes, so the model can share what it learns between them, including to items with few clicks. Later work studies how to build and evaluate such codes: practical design choices \cite{grid}, what makes an ID good \cite{chen}, fair evaluation when IDs collide \cite{zhang}, popularity bias and codebook rebalancing \cite{crab,pat}, guidance of the coarse levels \cite{guide}, and the way beam search selects items \cite{wang,sun,cret}. Semantic IDs also appear in industrial advertising recommendation \cite{gpr}.
+
+A balanced codebook has higher usage entropy, but that does not by itself show it recommends better: balancing also moves items away from their nearest code and so changes which items are neighbours. Chen et al.\ report almost no correlation between first-level balance and NDCG@10 across tokenizers \cite{chen}. Correlation across tokenizers cannot separate the two effects, so we intervene on each directly. We ask:
+\begin{itemize}\setlength\itemsep{0pt}
+\item[\textbf{RQ1}] Is it similarity or balance that makes semantic IDs work?
+\item[\textbf{RQ2}] At which code levels does each matter, and can balancing only some levels help rare items?
+\item[\textbf{RQ3}] Do collision handling and branch-size-aware search change the result, and where does beam search lose the right item?
+\end{itemize}
+
+\section{Related work}
+Residual quantisation turns one vector into a sequence of codes, each encoding what the previous ones left over \cite{rqvae}; TIGER uses such an RQ-VAE \cite{tiger}. Ju et al.\ give a practitioner's study of semantic-ID recommenders, including the choice of tokenizer and architecture \cite{grid}. For long-tail items, CRAB rebalances a crowded codebook \cite{crab}, PAT makes tokenisation popularity-aware \cite{pat} and ReSID studies whether rare items are reachable \cite{resid}. Hadad et al.\ size the branches of the code tree separately \cite{hadad}. Zhang et al.\ show that how shared IDs are scored changes reported accuracy considerably \cite{zhang}; we make every ID unique so that a hit means the exact item. Other work treats collisions by reassigning codes without extra tokens \cite{psi} or by distinguishing harmful from acceptable collisions \cite{hu}. On the search side, the tokenizer can be trained or the model tuned so that the correct prefix survives beam search \cite{prefix,cret,sun}, item information can be used before prefixes are discarded \cite{wang}, and item tokenisation can be learned jointly with the recommender \cite{etege}.
+
+\section{Method}
+\subsection{Data and protocol}
+We use the 5-core Beauty, Sports and Outdoors, and Toys and Games sets from the 2014 Amazon data \cite{mcauley} and Video Games from Amazon 2023 \cite{hou}, with no users or items sampled away (Table~\ref{tab:data}). Each item's title, brand or store, categories, features and description (each field cut to 400 characters) are embedded with the \texttt{all-mpnet-base-v2} sentence encoder \cite{sbert,mpnet}. Evaluation is leave-one-out: the last item of each user is the test target and the one before it the validation target. We report Recall@10 and NDCG@10, ranking against all items. An item is \emph{popular} if it is among the most-clicked items that together cover half of all training clicks; all other targets are \emph{rare}.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{lrrrc}\toprule
+Dataset & Items & Users & Rare-target users & Items sharing all 3 codes (k-means / balanced)\\\midrule
+Beauty & 12,101 & 22,363 & 14,787 & 13.2\% / 11.3\%\\
+Sports & 18,357 & 35,598 & 22,829 & 18.1\% / 15.4\%\\
+Toys & 11,924 & 19,412 & 12,740 & 11.5\% / 9.6\%\\
+Video Games & 25,612 & 94,762 & 53,326 & 19.4\% / 15.8\%\\\bottomrule
+\end{tabular}
+\caption{Datasets after 5-core filtering, and code collisions before the fourth code is added.}\label{tab:data}
+\end{table}
+
+\subsection{Codes and controls}
+Every item gets three codes with 256 values per level by residual k-means. Items with identical triples receive a fourth index code, as in TIGER \cite{tiger}. The variants are:
+\textbf{Balanced:} each cluster holds at most $\lceil N/256\rceil$ of the $N$ items; items that would lose most are assigned first, and centres are updated for 10 iterations.
+\textbf{Shuffled:} complete IDs are randomly permuted between items. The set of IDs, the tree and the usage statistics are unchanged; only which item sits where differs.
+\textbf{Depth-shuffled:} IDs are permuted only among items that share the first one or two codes, which destroys similarity from level 2 or level 3 downwards.
+\textbf{Factorial:} balance is switched on or off at each of the three levels, giving $2^3$ variants; a level's main effect is the mean over the four variants with it on minus the mean over the four with it off.
+\textbf{RQ-VAE:} a small RQ-VAE with k-means initialisation \cite{rqvae} as a check that the findings are not specific to residual k-means.
+\textbf{Relocation:} instead of a fourth distinguishing code, a colliding item moves to the nearest free third-level code under the same prefix.
+
+\subsection{Models, training and search}
+Both models are small Transformers \cite{transformer} (width 128, 4 heads, 4 layers, history of at most 20 items). The \emph{decoder-only} model predicts the code stream of a user's history; each epoch it sees one random prefix per training user. The \emph{encoder-decoder} model, as in TIGER, encodes the history and decodes the next item's codes; every history position is a training target. We use AdamW \cite{adamw} (weight decay 0.05, batch 256), learning rate $10^{-3}$ for the decoder-only model. For the encoder-decoder, 7 of the first 23 finished runs at $10^{-3}$ diverged, all with shuffled codes; all 36 were rerun with learning rate $3\times10^{-4}$ and 1000 warm-up steps, none diverged, and only the reruns are reported. Training stops after 6 validation checks without improvement (one every 5 epochs) or at 200 epochs; 72 of 216 decoder-only runs reached the cap and no encoder-decoder run did. Because the two architectures see different numbers of training targets, the gap between them is not a clean architecture comparison.
+
+Test items are retrieved by beam search (50 beams) restricted to existing IDs. For branch-size-aware search, the pruning score of a branch is reduced by $\alpha\log(\text{items in branch})$, with $\alpha\in\{-0.4,-0.2,0,0.2,0.4\}$ chosen on validation. We also record whether the correct prefix is still in the beam after each code. Runs used RTX~2080~Ti and H200 GPUs.
+
+\subsection{Statistics}
+Each variant is trained with 3 seeds (the encoder-decoder on the three 2014 sets, for the four core variants). Differences are per-user NDCG@10, averaged over seeds, with 95\% paired bootstrap intervals over users. These intervals reflect which users were sampled, not seed-to-seed variation, and are not corrected for multiple comparisons. Before running the level-selective test we fixed its success criterion: on at least 3 of 4 datasets the chosen variant must beat both plain and fully balanced codes on rare-item NDCG@10, with intervals above zero, without losing more than 1\% of overall NDCG@10.
+
+\section{Results}
+\begin{table}[t]\centering\small
+\input{results}
+\caption{Test NDCG@10 on all and on rare targets, mean of 3 seeds. RQ-VAE was run decoder-only; the encoder-decoder was not run on Video Games.}\label{tab:results}
+\end{table}
+
+\subsection{RQ1: similarity matters far more than balance}
+\begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\input{rq1}
+\caption{Paired differences in NDCG@10, $\times 10^{3}$, with 95\% intervals; * marks intervals that exclude zero. ``Similarity'' is intact minus shuffled; ``balance'' is balanced minus unbalanced.}\label{tab:rq1}
+\end{table}
+Removing similarity costs between 0.0090 and 0.0191 NDCG@10 in every dataset, architecture and balance setting (Table~\ref{tab:rq1}, Figure~\ref{fig:rq1}). Balance changes NDCG@10 by at most 0.0020 for similar codes, and never for the better: it is clearly harmful on Toys (both architectures) and Video Games and indistinguishable from zero elsewhere. It does not help rare items either (Table~\ref{tab:results}: the only rare-item increase, encoder-decoder Sports, is within noise). With random codes the effect is mixed. This holds although balancing does what it is meant to: usage entropy rises from 0.973--0.979 to 0.999--1.000, and items bought in sequence still share a first code far more often than chance (15.5--24.4 times for k-means, 18.0--26.1 for balanced).
+
+\textit{Possible reasons (not tested here).} Shared prefixes let the model pool evidence across similar items; shuffled IDs leave only item-by-item memorisation, which is nearly impossible for rare items (rare-target NDCG@10 falls to 0.003 or below). Balance may have little to gain because residual k-means already uses its codes fairly evenly, while the capacity limit forces some items away from their nearest centre. The higher co-bought share of balanced codes shows that this simple measure does not predict accuracy.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.86\linewidth]{fig1_similarity_vs_balance.png}
+\caption{Similar codes beat shuffled codes everywhere; balance makes little difference. Bars: mean test NDCG@10; dots: seeds.}\label{fig:rq1}
+\end{figure}
+
+\subsection{RQ2: the first level carries most of the value}
+\begin{figure}[t]\centering
+\begin{minipage}{0.48\linewidth}\centering
+\includegraphics[width=\linewidth]{fig2_depth.png}
+\caption{Destroying similarity below level 1 costs little compared with destroying it from level 1. NDCG@10 relative to intact k-means codes.}\label{fig:depth}
+\end{minipage}\hfill
+\begin{minipage}{0.48\linewidth}\centering
+\includegraphics[width=\linewidth]{fig3_level_selective.png}
+\caption{Level-selective balancing gives small rare-item gains. Differences in rare-target NDCG@10 with 95\% intervals; dots: seeds.}\label{fig:select}
+\end{minipage}
+\end{figure}
+Shuffling only level 3 leaves NDCG@10 at 0.98--1.04 of its intact value, shuffling levels 2 and 3 at 0.86--0.95, and shuffling everything at 0.34--0.66 (Figure~\ref{fig:depth}). Balancing level 1 has a negative main effect on all four datasets (on Beauty the interval only just excludes zero); the effects of levels 2 and 3 change sign between datasets (Table~\ref{tab:rq2}). RQ-VAE codes show the same dependence on similarity and score 0.0008--0.0014 below residual k-means. Their usage entropy (0.970--0.975) shows no codebook collapse, so we could not test how to repair collapse.
+
+\begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\input{rq2}
+\caption{Level-wise effect of balance, and the RQ-VAE check (decoder-only). Units as in Table~\ref{tab:rq1}.}\label{tab:rq2}
+\end{table}
+
+For each dataset we picked the balancing pattern with the best validation score: levels 2 and 3 for Beauty and Sports, level 3 for Toys, and no balancing for Video Games. On rare targets the chosen codes beat plain k-means by 0.00073, 0.00031 and 0.00098 and fully balanced codes by 0.00147, 0.00049 and 0.00278 (Beauty, Sports, Toys), all with 95\% intervals above zero (10,000 resamples), and overall NDCG@10 did not fall (Figure~\ref{fig:select}). The pre-set criterion is therefore met on 3 of 4 datasets. We read this as \emph{weak} evidence: the gains are small, one of the three seeds on Sports is below plain k-means, and the intervals ignore seed variance.
+
+\textit{Possible reasons.} Level 1 captures the largest differences between item texts and is the first decision of the search, so moving items to non-nearest codes there does the most damage. Lower levels encode finer detail, where evening out crowded branches may cost little and give rare items slightly more room.
+
+\subsection{RQ3: collisions, search and where items are lost}
+\begin{figure}[t]\centering
+\includegraphics[width=0.86\linewidth]{fig4_beam_survival.png}
+\caption{Share of users whose correct item is still in the 50-beam search after each code (decoder-only, k-means codes).}\label{fig:survival}
+\end{figure}
+\begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\input{rq3}
+\caption{Effect of relocating colliding items instead of adding an index code. Units as in Table~\ref{tab:rq1}.}\label{tab:rq3}
+\end{table}
+Relocation helps once (Sports), hurts twice and is otherwise within noise (Table~\ref{tab:rq3}). Branch-size rescoring changes NDCG@10 by $0.00002$ on average over all runs (at most $0.0006$ in one run), and the $\alpha$ chosen on validation is scattered over the whole grid, which looks like noise. Going from 10 to 50 beams adds a little (for example 0.0262 to 0.0270 on Beauty, 0.0358 to 0.0381 on Video Games).
+
+Most losses happen early (Figure~\ref{fig:survival}). For rare targets only 57--67\% survive the first code and 14--18\% the second, against 62--75\% and 27--42\% for popular targets. This agrees with reports that failures concentrate in the first decoding steps \cite{sun} and that the first level matters most in LLM-based recommenders \cite{cret}. Shuffled codes survive far less often.
+
+\textit{Possible reasons.} Rare items have few training targets, so the model assigns their prefixes low probability at the first decisions, and a discarded prefix cannot be recovered. Relocation only touches the last level of a minority of items. With 50 beams a mild change to pruning scores rarely changes the final top 10, and in balanced codes early branches have nearly equal sizes, so the penalty is close to a constant.
+
+\section{Discussion and limitations}
+The practical lesson within this setup is to protect similarity, above all at the first level, before evening out code usage. Usage entropy alone is a poor guide, in line with \cite{chen}.
+
+The limits are important. The co-occurrence baseline, which recommends the items that most often follow the user's last item, beats the decoder-only model in NDCG@10 on Beauty, Sports and Toys, and also beats the encoder-decoder there; on Video Games our models are ahead. Our codes use text only, the models are small and see no collaborative signal in the codes, so absolute accuracy should not be read as state of the art. We did not run a SASRec baseline \cite{sasrec}. We use one code and model size, four Amazon sets only, and 3 seeds. We did not compare alternative clustering methods or item inputs, nor study how to evaluate codes beyond the measures above. Many decoder-only runs stopped at the epoch cap. The reasons offered for each trend are hypotheses that the experiments do not test. Natural next steps are multimodal or collaborative inputs, more seeds, a stronger sequential baseline, and tests of the level-selective rule on further datasets.
+
+\section{Conclusion}
+Across four datasets, whether similar items share codes matters far more than whether codes are used evenly. Full balancing did not help; its harm was clearest at the first level. Balancing only lower levels gave a small, weakly supported gain for rare items. Rare items are mostly lost in the first two search steps, which is where future work should look.
+
+\paragraph{Code and data.} Code, tests, per-run results, per-user metrics and cluster logs accompany this paper in the project repository.
+
+\begin{thebibliography}{99}\footnotesize\setlength{\itemsep}{0pt}
+\bibitem{tiger} S. Rajput, N. Mehta, A. Singh, et al. Recommender systems with generative retrieval. 2023. \abs{2305.05065}
+\bibitem{grid} C. M. Ju, L. Collins, L. Neves, et al. Generative recommendation with semantic IDs: a practitioner's handbook. 2025. \abs{2507.22224}
+\bibitem{chen} Y. Chen, J. Fu, J. Zhao, et al. What makes a good semantic ID for generative recommendation? A reproducibility study. 2026. \abs{2609.24430}
+\bibitem{zhang} Q. Zhang, L. Szymanski, H. Zhang, et al. Faithful evaluation of semantic-ID tokenizers for generative recommendation. 2026. \abs{2605.25330}
+\bibitem{wang} J. Wang, X. He, Y. Li, et al. Understanding semantic IDs: from item representation to item selection in generative recommendation. 2026. \abs{2607.24995}$^\dagger$
+\bibitem{crab} Z. Fan, Z. Chen, L. Ma, et al. CRAB: codebook rebalancing for bias mitigation in generative recommendation. 2026. \abs{2604.05113}
+\bibitem{guide} B. Wang, Z. Zhang. Guiding the coarse levels of semantic IDs makes the fine levels learnable. 2026. \abs{2609.22227}$^\dagger$
+\bibitem{gpr} J. Zhang, Y. Li, Y. Liu, et al. GPR: towards a generative pre-trained one-model paradigm for large-scale advertising recommendation. 2025. \abs{2511.10138}$^\dagger$
+\bibitem{pat} Y. Pan, W. Yang, B. Wang, et al. PAT: popularity-aware tokenization for generative recommendation. 2026. \abs{2612.08742}$^\dagger$
+\bibitem{resid} M. Zou, S. Tang, Y. Xu, et al. ReSID: rethinking long-tail retrieval in generative recommendation through item reachability. 2026. \abs{2611.16404}
+\bibitem{hadad} Hadad, Roitman, Shapira. Not all branches are equal: adaptive semantic ID construction for generative recommendation. 2026. \abs{2611.11549}
+\bibitem{psi} R. Zhang, J. Li, J. McAuley, et al. Purely semantic indexing for LLM-based generative recommendation and retrieval. 2025. \abs{2509.16446}
+\bibitem{hu} Z. Hu, Y. Chen, Y. Pan, et al. Stop treating collisions equally: qualification-aware semantic ID learning for recommendation at industrial scale. 2026. \abs{2603.00632}
+\bibitem{sun} H. Sun, L. Li, B. Zhang, et al. History-conditioned joint-prefix alignment for generative recommendation. 2026. \abs{2608.29179}
+\bibitem{cret} R. Ren, S. Zhu, Y. Li, et al. Aligning where it matters: critical-branch preference optimization for LLM-based generative recommendation. 2026. \abs{2612.01649}
+\bibitem{prefix} Y. Chen, Z. Wang, Y. Tang, et al. Closing the indexing-decoding gap in multimodal generative retrieval via prefix retention optimization. 2026. \abs{2606.09241}
+\bibitem{etege} E. Liu, B. Zheng, C. Ling, et al. Generative recommender with end-to-end learnable item tokenization. 2024. \abs{2409.05546}$^\dagger$
+\bibitem{rqvae} D. Lee, C. Kim, S. Kim, et al. Autoregressive image generation using residual quantization. 2022. \abs{2203.01941}$^\dagger$
+\bibitem{mcauley} J. McAuley, C. Targett, Q. Shi, et al. Image-based recommendations on styles and substitutes. 2015. \abs{1506.04757}$^\dagger$
+\bibitem{hou} Y. Hou, J. Li, X. Fu, et al. Bridging language and items for retrieval and recommendation: benchmarking LLMs as semantic encoders. 2024. \abs{2403.03952}$^\dagger$
+\bibitem{sbert} N. Reimers, I. Gurevych. Sentence-BERT: sentence embeddings using Siamese BERT-networks. 2019. \abs{1908.10084}$^\dagger$
+\bibitem{mpnet} K. Song, X. Tan, T. Qin, et al. MPNet: masked and permuted pre-training for language understanding. 2020. \abs{2004.09297}$^\dagger$
+\bibitem{transformer} A. Vaswani, N. Shazeer, N. Parmar, et al. Attention is all you need. 2017. \abs{1706.03762}$^\dagger$
+\bibitem{adamw} I. Loshchilov, F. Hutter. Decoupled weight decay regularization. 2017. \abs{1711.05101}$^\dagger$
+\bibitem{sasrec} W.-C. Kang, J. McAuley. Self-attentive sequential recommendation. 2018. \abs{1808.09781}$^\dagger$
+\end{thebibliography}
+{\footnotesize $^\dagger$ Cited from its abstract, an excerpt or its bibliographic record; not read in full.}
+\end{document}
